@@ -52,6 +52,7 @@
 #include "Audio_#1.1.h"
 #include "../main/timers.h"
 #include "../main/wii64config.h"
+#include "../main/speedlog.h"
 
 AUDIO_INFO AudioInfo;
 extern float VILimit;
@@ -68,6 +69,7 @@ static char *write_ptr, *read_ptr;
 static volatile int buffered;
 static unsigned int freq;
 static AESNDPB *voice;
+static int dry = 1;
 
 char audioEnabled;
 char scalePitch = 0;
@@ -81,6 +83,11 @@ static void aesnd_callback(AESNDPB *pb, uint32_t state)
 			if (read_ptr >= end_ptr)
 				read_ptr = buffer;
 			buffered -= DSP_STREAMBUFFER_SIZE;
+			dry = 0;
+		}
+		else if (!dry) {
+			dry = 1;
+			speedlog_gaps++;
 		}
 	}
 }
@@ -138,6 +145,10 @@ EXPORT void CALL AiLenChanged(void)
 				buffered += size;
 			} while (length > 0);
 		}
+		else
+			speedlog_lost++;
+		if (freq)
+			speedlog_sound(buffered / 4 * 1000 / freq);
 
 #ifdef RVL_LIBWIIDRC
 		if (scalePitch)

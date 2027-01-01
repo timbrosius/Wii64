@@ -98,6 +98,13 @@ void MiniInfoBar::drawComponent(Graphics& gfx)
 	}
 	gfx.disableScissor();*/
 
+#ifdef TEST_BUILD	// unofficial: plain text in place of the official logo
+	GXColor testColor = {255, 255, 255, 255};
+	IplFont::getInstance().drawInit(testColor);
+	IplFont::getInstance().drawString(45, 60, (char*)"N64 Test", 1.0, false);
+	IplFont::getInstance().drawString(45, 82, (char*)BUILD_LABEL, 0.7, false);
+	gfx.setTEV(GX_PASSCLR);
+#else
 	//draw Wii64 logo
 	Resources::getInstance().getImage(Resources::IMAGE_LOGO)->activateImage(GX_TEXMAP0);
 	gfx.setTEV(GX_REPLACE);
@@ -110,6 +117,7 @@ void MiniInfoBar::drawComponent(Graphics& gfx)
 	gfx.drawImage(0, 40, 40, 192, 52, 0, 1, 0, 1);
 #endif
 	gfx.setTEV(GX_PASSCLR);
+#endif
 
 	//draw current FB thumbnail
 	Resources::getInstance().getImage(Resources::IMAGE_CURRENT_FB)->activateImage(GX_TEXMAP0);

@@ -1,0 +1,53 @@
+name: Test build
+
+on:
+  push:
+    branches: [speed-log, steady]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/extremscorner/libogc2:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gfx: [glN64, Rice]
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build
+      shell: bash
+      run: |
+        set -euo pipefail
+        export PATH="$DEVKITPRO/tools/bin:$DEVKITPPC/bin:$PATH"
+        case "$GITHUB_REF_NAME" in
+          speed-log) KIND=before; SHORT="Original emulator plus a speed log" ;;
+          *)         KIND=after;  SHORT="Steadier pictures and sound, plus a speed log" ;;
+        esac
+        LABEL="$KIND-$GITHUB_RUN_NUMBER"
+        make -f Makefile.${{ matrix.gfx }}_wii -j4 TEST_FLAGS="-DTEST_BUILD -DBUILD_LABEL=\\\"$LABEL\\\"" 2>&1 | tee build.log
+        G=$(echo ${{ matrix.gfx }} | tr A-Z a-z)
+        D=dist/apps/n64test-$KIND-$G
+        mkdir -p "$D"
+        cp wii64-${{ matrix.gfx }}.dol "$D/boot.dol"
+        cp testbuild/icon.png "$D/"
+        sed -e "s|@LABEL@|$LABEL|g" -e "s|@GFX@|${{ matrix.gfx }}|g" -e "s|@SHORT@|$SHORT|g" \
+            -e "s|@DATE@|$(date +%Y%m%d%H%M%S)|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" testbuild/meta.xml.in > "$D/meta.xml"
+        if [ "${{ matrix.gfx }}" = Rice ]; then mkdir -p dist/wii64; cp release/wii64/RiceVideoLinux.ini dist/wii64/; fi
+        mkdir symbols; cp wii64-${{ matrix.gfx }}.elf build.log symbols/; (cd dist && find . -type f -exec sha1sum {} +)
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: n64test-${{ github.ref_name }}-${{ matrix.gfx }}
+        path: dist/
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: symbols-${{ github.ref_name }}-${{ matrix.gfx }}
+        path: symbols/
+        if-no-files-found: ignore

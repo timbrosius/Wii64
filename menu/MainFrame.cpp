@@ -18,6 +18,7 @@
  *
 **/
 
+#include "../main/speedlog.h"
 #include "MenuContext.h"
 #include "MainFrame.h"
 #include "SettingsFrame.h"
@@ -191,7 +192,11 @@ void Func_Settings()
 void Func_Credits()
 {
 	char CreditsInfo[512] = "";
+#ifdef TEST_BUILD
+	sprintf(CreditsInfo,"N64 Test %s - %s GFX\n(unofficial, built on %s64 %s)\n",BUILD_LABEL, GFX_PLUGIN, PLATFORM, VERSION);
+#else
 	sprintf(CreditsInfo,"%s64 %s - %s GFX\n",PLATFORM, VERSION, GFX_PLUGIN);
+#endif
 	strcat(CreditsInfo,"\n");
 	strcat(CreditsInfo,"Wii64 Team:\n");
 	strcat(CreditsInfo,"tehpola - core\n");
@@ -277,6 +282,7 @@ void Func_PlayGame()
 	new_frame();
 	new_vi();
 	menu::Gui::getInstance().gfx->setInGameVMode();
+	speedlog_begin();
 	go();
 #ifdef DEBUGON
 	_break();
@@ -292,6 +298,7 @@ void Func_PlayGame()
 	menuActive = 1;
 	pauseInput();
 	pauseAudio();
+	speedlog_end();
 	
   if(autoSave==AUTOSAVE_ENABLE) {
     if(flashramWritten || sramWritten || eepromWritten || mempakWritten) {  //something needs saving

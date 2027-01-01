@@ -10,6 +10,7 @@
 **/
 
 #ifdef __GX__
+#include "../main/speedlog.h"
 #include <stdio.h>
 #include <gccore.h>
 #include <malloc.h>
@@ -616,6 +617,7 @@ void VI_GX_DrawSyncCallback(u16 token)
 {
 	TextureCache_ReleaseRetired();
 
+	speedlog_picture();
 	VIDEO_SetNextFramebuffer(VI.xfb[token & 1]);
 	VIDEO_Flush();
 	VIDEO_SetPreRetraceCallback(VI_GX_PreRetraceCallback);

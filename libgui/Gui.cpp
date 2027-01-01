@@ -110,7 +110,9 @@ void Gui::draw()
 		(*iteration)->drawChildren(*gfx);
 	}
 //	menuLogo->drawComponent(*gfx);
+#ifndef TEST_BUILD	// the logo belongs to the official builds
 	menuLogo->draw(*gfx);
+#endif
 //	menuBox3D->draw(*gfx);
 	if (MessageBox::getInstance().getActive()) MessageBox::getInstance().drawMessageBox(*gfx);
 	if (LoadingBar::getInstance().getActive()) LoadingBar::getInstance().drawLoadingBar(*gfx);

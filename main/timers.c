@@ -11,6 +11,7 @@
 #include "../r4300/r4300.h"
 #include "../gui/DEBUG.h"
 #include "gamehacks.h"
+#include "speedlog.h"
 
 timers Timers = {0.0, 0.0, 0, 1, 0, 100};
 float VILimit = 60.0;
@@ -114,6 +115,7 @@ void new_vi(void) {
 	static int VI_Counter = 0;
 	static int VI_WaitCounter = 0;
 	long time;
+	unsigned int waited = 0;
 	
 	if (r4300.stop) {
 		CounterTime = ticks_to_microsecs(gettick());
@@ -138,7 +140,9 @@ void new_vi(void) {
 				CalculatedTime = CounterTime + (double)VILimitMicroseconds * (double)VI_Counter;
 				time = (int)(CalculatedTime - CurrentFPSTime);
 				if (time>0&&time<1000000) {
+					u64 waitStart = gettime();
 					usleep(time);
+					waited = ticks_to_microsecs(gettime() - waitStart);
 				}
 				CurrentFPSTime = CurrentFPSTime + time;
 			}
@@ -160,6 +164,7 @@ void new_vi(void) {
 		VI_Counter = 0 ;
 	}
 
+	speedlog_vi(waited);
 	LastFPSTime = CurrentFPSTime ;
     end_section(IDLE_SECTION);
 }

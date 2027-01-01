@@ -18,6 +18,7 @@
  *
 **/
 #if !(defined(GC_BASIC))
+#include "../main/speedlog.h"
 #include "MenuContext.h"
 #include "MiniMenuFrame.h"
 #include "SettingsFrame.h"
@@ -529,6 +530,7 @@ void Func_MMPlayGame()
 	_break();
 #endif
 	menu::Gui::getInstance().gfx->setInGameVMode();
+	speedlog_begin();
 	go();
 #ifdef DEBUGON
 	_break();
@@ -540,6 +542,7 @@ void Func_MMPlayGame()
 	menuActive = 1;
 	pauseInput();
 	pauseAudio();
+	speedlog_end();
 	
   if(autoSave==AUTOSAVE_ENABLE) {
     if(flashramWritten || sramWritten || eepromWritten || mempakWritten) {  //something needs saving
