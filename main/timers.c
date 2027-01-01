@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include "winlnxdefs.h"
 #include "ogc/lwp_watchdog.h"
+#include <ogc/video.h>
 #include "rom.h"
 #include "timers.h"
 #include "../gc_memory/memory.h"
@@ -106,66 +107,83 @@ void new_frame(void) {
 	}
 }
 
+
+// Refresh rate of the TV mode in use.
+extern GXRModeObj *vmode;
+static float tv_refresh_rate(void) {
+	return (vmode && (vmode->viTVMode >> 2) == VI_PAL) ? 50.0f : 60.0f * 1000.0f / 1001.0f;
+}
+
+// A game may fall this many frames behind before the time is written off.
+#define MAX_LAG_FRAMES 3
+
+// Keep the emulated VI in step with the TV itself when the two rates agree
+// (60 Hz game on a 59.94 Hz mode, 50 Hz game on a 50 Hz mode). A timer set to
+// 60.0 slides past the TV's 59.94 and has to skip or repeat pictures.
+static void wait_for_vi(void) {
+	static unsigned int nextRetrace;
+	static u64 nextTime;
+	static int synced = -1;
+	const float TVRefreshRate = tv_refresh_rate();
+	const float want = 1000000.0f / VILimitMicroseconds;
+	const float diff = (want - TVRefreshRate) / TVRefreshRate;
+	const int sync = diff > -0.005f && diff < 0.005f;
+
+	if (sync) {
+		unsigned int now = VIDEO_GetRetraceCount();
+		int ahead = (int)(nextRetrace - now);
+		if (synced != 1 || ahead > MAX_LAG_FRAMES || ahead < -MAX_LAG_FRAMES)
+			nextRetrace = now;	// too far behind: start afresh, without waiting
+		while ((int)(nextRetrace - VIDEO_GetRetraceCount()) > 0)
+			VIDEO_WaitVSync();
+		nextRetrace++;
+	}
+	else {
+		// Absolute 64-bit schedule: no drift, and no wrap every 70 seconds.
+		const u64 period = (u64)(VILimitMicroseconds * (TB_TIMER_CLOCK / 1000.0));
+		u64 now = gettime();
+		if (synced != 0 || now > nextTime + MAX_LAG_FRAMES * period || nextTime > now + MAX_LAG_FRAMES * period)
+			nextTime = now;
+		if (nextTime > now)
+			usleep(ticks_to_microsecs(nextTime - now));
+		nextTime += period;
+	}
+	synced = sync;
+}
+
 void new_vi(void) {
-	DWORD Dif;
-	DWORD CurrentFPSTime;
-	static DWORD LastFPSTime = 0;
-	static DWORD CounterTime = 0;
-	static DWORD CalculatedTime;
+	static u64 CounterTime = 0;
 	static int VI_Counter = 0;
 	static int VI_WaitCounter = 0;
-	long time;
-	unsigned int waited = 0;
-	
+
 	if (r4300.stop) {
-		CounterTime = ticks_to_microsecs(gettick());
+		CounterTime = gettime();
 		VI_Counter = 0;
 		return;
 	}
 
 	start_section(IDLE_SECTION);
-//	if ( (!Config.showVIS) && (!Config.limitFps) ) return;
 	VI_Counter++;
+	u64 waitStart = gettime();
 
-	CurrentFPSTime = ticks_to_microsecs(gettick());
-
-	Dif = CurrentFPSTime - LastFPSTime;
 	if (Timers.limitVIs) {
 		if (Timers.limitVIs == 2 && Timers.frameDrawn == 0)
 			VI_WaitCounter++;
-		else
-		{
-			if (Dif <  (double) VILimitMicroseconds * (VI_WaitCounter + 1) )
-			{
-				CalculatedTime = CounterTime + (double)VILimitMicroseconds * (double)VI_Counter;
-				time = (int)(CalculatedTime - CurrentFPSTime);
-				if (time>0&&time<1000000) {
-					u64 waitStart = gettime();
-					usleep(time);
-					waited = ticks_to_microsecs(gettime() - waitStart);
-				}
-				CurrentFPSTime = CurrentFPSTime + time;
-			}
+		else {
+			for (; VI_WaitCounter >= 0; VI_WaitCounter--)
+				wait_for_vi();
 			Timers.frameDrawn = 0;
 			VI_WaitCounter = 0;
 		}
 	}
 
-//	DWORD diff_millisecs = ticks_to_millisecs(diff_ticks(CounterTime,CurrentFPSTime));
-	if (CounterTime > CurrentFPSTime) {
-		CounterTime = ticks_to_microsecs(gettick());
-		VI_Counter = 0 ;
+	u64 now = gettime();
+	speedlog_vi(ticks_to_microsecs(now - waitStart));
+	u32 elapsed = ticks_to_microsecs(now - CounterTime);
+	if (elapsed >= 500000) {
+		Timers.vis = (float) (VI_Counter * 1000000.0 / elapsed);
+		CounterTime = now;
+		VI_Counter = 0;
 	}
-	else if (CurrentFPSTime - CounterTime >= 500000.0 ) {
-		Timers.vis = (float) (VI_Counter * 1000000.0 / (CurrentFPSTime - CounterTime));
-//		sprintf(txtbuffer,"Timer.VIs: Current = %dus; Last = %dus; diff_ms = %d; FPS_count = %d", CurrentFPSTime, CounterTime, diff_millisecs, VI_Counter);
-//		DEBUG_print(txtbuffer,0);
-		CounterTime = ticks_to_microsecs(gettick());
-		VI_Counter = 0 ;
-	}
-
-	speedlog_vi(waited);
-	LastFPSTime = CurrentFPSTime ;
-    end_section(IDLE_SECTION);
+	end_section(IDLE_SECTION);
 }
-

@@ -69,7 +69,16 @@ static char *write_ptr, *read_ptr;
 static volatile int buffered;
 static unsigned int freq;
 static AESNDPB *voice;
-static int dry = 1;
+
+// Sound kept in hand, in milliseconds. Large enough to ride out a slow second,
+// small enough not to be heard as a delay.
+#define TARGET_MS 96
+// Largest speed correction: 0.5% is under a tenth of a semitone.
+#define MAX_ADJUST 0.005f
+static float averageFill;
+static int refilling = 1;
+static char silence[DSP_STREAMBUFFER_SIZE] __attribute__((aligned(32)));
+#define TARGET_BYTES ((int)(freq * 4 / 1000 * TARGET_MS))
 
 char audioEnabled;
 char scalePitch = 0;
@@ -77,17 +86,22 @@ char scalePitch = 0;
 static void aesnd_callback(AESNDPB *pb, uint32_t state)
 {
 	if (state == VOICE_STATE_STREAM) {
-		if (buffered >= DSP_STREAMBUFFER_SIZE) {
+		// After running dry, collect half the target first. Starting again on
+		// every scrap of sound is what makes the stutter.
+		if (refilling && buffered >= TARGET_BYTES / 2)
+			refilling = 0;
+		if (!refilling && buffered >= DSP_STREAMBUFFER_SIZE) {
 			AESND_SetVoiceBuffer(pb, read_ptr, DSP_STREAMBUFFER_SIZE);
 			read_ptr += DSP_STREAMBUFFER_SIZE;
 			if (read_ptr >= end_ptr)
 				read_ptr = buffer;
 			buffered -= DSP_STREAMBUFFER_SIZE;
-			dry = 0;
 		}
-		else if (!dry) {
-			dry = 1;
-			speedlog_gaps++;
+		else {
+			if (!refilling)
+				speedlog_gaps++;
+			refilling = 1;
+			AESND_SetVoiceBuffer(pb, silence, DSP_STREAMBUFFER_SIZE);
 		}
 	}
 }
@@ -97,6 +111,8 @@ static void reset_buffer(void)
 	write_ptr = buffer;
 	read_ptr = buffer;
 	buffered = 0;
+	averageFill = 0;
+	refilling = 1;
 	memset(buffer, 0, BUFFER_SIZE);
 }
 
@@ -150,13 +166,18 @@ EXPORT void CALL AiLenChanged(void)
 		if (freq)
 			speedlog_sound(buffered / 4 * 1000 / freq);
 
-#ifdef RVL_LIBWIIDRC
-		if (scalePitch)
-#else
-		if (scalePitch || Timers.vis > VILimit)
-#endif
-			AESND_SetVoiceFrequencyRatio(voice, (Timers.vis * freq) / (VILimit * DSP_DEFAULT_FREQ));
-			
+		// Play a hair faster or slower to hold the amount in hand steady. The
+		// game's clock, the TV's and the sound chip's never agree exactly.
+		float speed = 1.0f;
+		if (scalePitch || (!Timers.limitVIs && Timers.vis > VILimit))
+			speed = Timers.vis / VILimit;
+		const float target = TARGET_BYTES > 0 ? TARGET_BYTES : DSP_STREAMBUFFER_SIZE;
+		averageFill += (buffered - averageFill) * (1.0f / 16.0f);
+		float adjust = (averageFill - target) / target * (4 * MAX_ADJUST);
+		if (adjust > MAX_ADJUST) adjust = MAX_ADJUST;
+		if (adjust < -MAX_ADJUST) adjust = -MAX_ADJUST;
+		AESND_SetVoiceFrequencyRatio(voice, speed * (1.0f + adjust) * freq / DSP_DEFAULT_FREQ);
+
 		IRQ_Restore(level);
 	}
 }
