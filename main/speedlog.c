@@ -41,6 +41,7 @@ typedef struct {
 
 extern float VILimit;
 extern timers Timers;
+extern char scalePitch;
 
 volatile unsigned int speedlog_gaps, speedlog_lost;
 static volatile unsigned int pictures, skipped, held[MAX_HELD];

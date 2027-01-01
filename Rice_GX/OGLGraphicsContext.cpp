@@ -17,7 +17,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 
 #ifndef __GX__
-#include "../main/speedlog.h"
 #include <SDL_opengl.h>
 #else //!__GX__
 #include "../libgui/IPLFont.h"
@@ -446,6 +445,7 @@ void VI_GX_showDEBUG()
 #endif //SHOW_DEBUG
 }
 
+#include "../main/speedlog.h"
 void VI_GX_PreRetraceCallback(u32 retraceCnt)
 {
 	VI.which_fb ^= 1;

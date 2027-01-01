@@ -29,7 +29,7 @@ jobs:
           *)         KIND=after;  SHORT="Steadier pictures and sound, plus a speed log" ;;
         esac
         LABEL="$KIND-$GITHUB_RUN_NUMBER"
-        make -f Makefile.${{ matrix.gfx }}_wii -j4 TEST_FLAGS="-DTEST_BUILD -DBUILD_LABEL=\\\"$LABEL\\\"" 2>&1 | tee build.log
+        make -f Makefile.${{ matrix.gfx }}_wii -k -j4 TEST_FLAGS="-DTEST_BUILD -DBUILD_LABEL=\\\"$LABEL\\\"" 2>&1 | tee build.log
         G=$(echo ${{ matrix.gfx }} | tr A-Z a-z)
         D=dist/apps/n64test-$KIND-$G
         mkdir -p "$D"
