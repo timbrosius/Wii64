@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>N64 Test before-5 (glN64)</name>
+  <coder>Tim Brosius; built on the Wii64 Team's emulator</coder>
+  <version>before-5</version>
+  <release_date>20270101160556</release_date>
+  <short_description>Original emulator plus a speed log</short_description>
+  <long_description>Unofficial test build, made from the source of Wii64 after 1.5.0 (tehpola, sepp256, emu_kidid; Extrems and others). GPL v2; source: github.com/timbrosius/Wii64
+
+Play a game for a few minutes, then go back to the menu. The speed and sound readings are written to wii64/speedlog.txt on the card when you reach the menu.
+  </long_description>
+  <ahb_access/>
+</app>
